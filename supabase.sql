@@ -46,6 +46,11 @@ drop policy if exists "own token" on public.ingest_tokens;
 create policy "own token" on public.ingest_tokens for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+-- Izin akses API: hanya pengguna yang sudah login (authenticated) yang boleh menyentuh tabel.
+-- (Dibutuhkan bila opsi "Grant API access to new tables automatically" dimatikan; aman bila dinyalakan.)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.tx, public.kv, public.ingest_tokens to authenticated;
+
 -- Pintu masuk untuk auto-catat (dipanggil Shortcut iPhone dengan token rahasia)
 create or replace function public.ingest(p_token text, p_raw text, p_title text default null)
 returns jsonb

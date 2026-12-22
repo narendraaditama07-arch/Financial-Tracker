@@ -104,7 +104,7 @@ const S_=(k,a,b,f)=>D.tx.filter(t=>t.kind===k&&t.date>=a&&t.date<=b&&(!f||f(t)))
 const sortTx=()=>D.tx.sort((a,b)=>a.date===b.date?(a.created_at<b.created_at?1:-1):(a.date<b.date?1:-1));
 const addCat=n=>{const e=customCats().find(c=>c.toLowerCase()===n.toLowerCase());if(e)return e;D.cats.push(n);return n};
 /* API (tanpa library, hanya fetch) */
-const Hd=tok=>({apikey:C.KEY,Authorization:"Bearer "+(tok||C.KEY),"Content-Type":"application/json"});
+const Hd=tok=>Object.assign({apikey:C.KEY,"Content-Type":"application/json"},tok?{Authorization:"Bearer "+tok}:{});
 async function auth(body,grant){const r=await fetch(C.URL+"/auth/v1/token?grant_type="+grant,{method:"POST",headers:Hd(),body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
 if(!r.ok)throw new Error(j.error_description||j.msg||j.message||"Login gagal");
 ses={access_token:j.access_token,refresh_token:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,email:(j.user&&j.user.email)||(ses&&ses.email)||body.email||""};SV("ft_s",ses)}
