@@ -79,6 +79,9 @@ button.dg{background:none;color:var(--exp);border:1px solid var(--exp)}button.dg
 <script src="config.js"></script>
 <script>
 const C=window.CFG||{},$=s=>document.querySelector(s);
+const SB=String(C.URL||"").trim().replace(/\/+$/,"").replace(/\/(rest|auth)\/v1.*$/,"").replace(/\/+$/,""),KEY=String(C.KEY||"").trim();
+const cfgBad=()=>{if(!SB||SB.includes("XXXX")||!KEY||KEY.includes("ISI"))return L("Isi file config.js dengan URL dan Publishable key dari Supabase, lalu upload ulang.","Fill config.js with the Supabase URL and publishable key, then upload again.");if(!/^https:\/\/[^\/\s]+$/.test(SB))return L("URL di config.js tidak valid: ","Invalid URL in config.js: ")+SB+L(". Formatnya harus seperti https://abcd.supabase.co","");return ""};
+const errMsg=m=>m==="Invalid login credentials"?L("Email atau password salah","Wrong email or password"):/Invalid path/i.test(m)?L("Alamat Supabase di config.js salah. Formatnya https://xxxx.supabase.co tanpa garis miring di akhir.","The Supabase URL in config.js is wrong. It must look like https://xxxx.supabase.co with no trailing slash."):/failed to fetch|networkerror|load failed/i.test(m)?L("Tidak bisa terhubung. Cek internet atau URL di config.js.","Can’t connect. Check your internet or the URL in config.js."):m;
 const LS=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},SV=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let P=Object.assign({lang:"id",theme:"elegant"},LS("ft_p")||{}),ses=LS("ft_s"),D={tx:[],goals:[],cats:[],rules:[]},V="home",per="month",Q={q:"",cat:"",from:"",to:"",n:50},ready=false,err="",lastC="1970-01-01T00:00:00Z",SH=null,TOK="",showTok=false,DLGF=null;
 const L=(a,b)=>P.lang==="id"?a:b;
@@ -104,13 +107,13 @@ const S_=(k,a,b,f)=>D.tx.filter(t=>t.kind===k&&t.date>=a&&t.date<=b&&(!f||f(t)))
 const sortTx=()=>D.tx.sort((a,b)=>a.date===b.date?(a.created_at<b.created_at?1:-1):(a.date<b.date?1:-1));
 const addCat=n=>{const e=customCats().find(c=>c.toLowerCase()===n.toLowerCase());if(e)return e;D.cats.push(n);return n};
 /* API (tanpa library, hanya fetch) */
-const Hd=tok=>Object.assign({apikey:C.KEY,"Content-Type":"application/json"},tok?{Authorization:"Bearer "+tok}:{});
-async function auth(body,grant){const r=await fetch(C.URL+"/auth/v1/token?grant_type="+grant,{method:"POST",headers:Hd(),body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
+const Hd=tok=>Object.assign({apikey:KEY,"Content-Type":"application/json"},tok?{Authorization:"Bearer "+tok}:{});
+async function auth(body,grant){const r=await fetch(SB+"/auth/v1/token?grant_type="+grant,{method:"POST",headers:Hd(),body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
 if(!r.ok)throw new Error(j.error_description||j.msg||j.message||"Login gagal");
 ses={access_token:j.access_token,refresh_token:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,email:(j.user&&j.user.email)||(ses&&ses.email)||body.email||""};SV("ft_s",ses)}
 async function refresh(){try{await auth({refresh_token:ses.refresh_token},"refresh_token")}catch(e){if(navigator.onLine===false)throw e;ses=null;SV("ft_s",null);ready=false;render();throw new Error("auth")}}
 async function api(path,o={},retry=true){if(!ses)throw new Error("auth");if(ses.exp-Date.now()<60000)await refresh();
-const r=await fetch(C.URL+path,{...o,headers:{...Hd(ses.access_token),...(o.headers||{})}});
+const r=await fetch(SB+path,{...o,headers:{...Hd(ses.access_token),...(o.headers||{})}});
 if(r.status===401&&retry){await refresh();return api(path,o,false)}
 if(!r.ok)throw new Error((await r.text()).slice(0,200));return r.status===204?null:r.json().catch(()=>null)}
 const setKV=(key,value)=>api("/rest/v1/kv?on_conflict=user_id,key",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({key,value})});
@@ -132,7 +135,7 @@ const theme=()=>{document.documentElement.dataset.theme=P.theme;document.documen
 const chgT=(a,b)=>{if(!(b>0))return `<small>${L("belum ada pembanding","no comparison yet")}</small>`;const c=(a-b)/b*100,up=c>=0;return `<b style="color:var(${Math.abs(c)<1?"--mute":up?"--exp":"--inc"})">${up?"▲":"▼"} ${Math.abs(c).toFixed(0)}%</b>`};
 const dayLbl=s=>s===today()?L("Hari ini","Today"):s===addD(today(),-1)?L("Kemarin","Yesterday"):new Date(s+"T00:00:00").toLocaleDateString(nl(),{weekday:"short",day:"numeric",month:"short"});
 /* views */
-const vLogin=()=>!C.URL||C.URL.includes("XXXX")?`<div class="login"><div class="logo">🛠️</div><h1>${L("Belum dikonfigurasi","Not configured")}</h1><p class="mute">${L("Isi file config.js dengan URL dan KEY dari Supabase, lalu upload ulang.","Fill config.js with the Supabase URL and KEY, then upload again.")}</p></div>`:
+const vLogin=()=>cfgBad()?`<div class="login"><div class="logo">🛠️</div><h1>${L("Belum dikonfigurasi","Not configured")}</h1><p class="mute">${cfgBad()}</p></div>`:
 `<div class="login"><div class="logo">💸</div><h1>${L("Selamat datang","Welcome")}</h1><p class="mute">${L("Masuk untuk membuka keuanganmu","Sign in to open your finances")}</p><form id="lf"><input name="e" type="email" placeholder="Email" autocomplete="username" required><input name="p" type="password" placeholder="Password" autocomplete="current-password" required><button class="big pri" id="lb">${L("Masuk","Sign in")}</button><p class="err" id="le"></p></form></div>`;
 const rowH=t=>`<button class="tx" data-a="edit" data-id="${t.id}"><span class="ic">${t.kind==="exp"?catIc(t.category):"💰"}</span><span class="tt"><b>${esc(title(t))}</b><small>${esc(t.note||"")}${t.auto?`<i class="bd">${L("Otomatis","Auto")}</i>`:""}</small></span><b class="${t.kind==="inc"?"inc":"exp"}">${t.kind==="inc"?"+":"−"}${rp(t.amount)}</b></button>`;
 function vHome(){const r=rng(per),inc=S_("inc",r.a,r.ce),ex=S_("exp",r.a,r.ce),sv=S_("exp",r.a,r.ce,isSav),sp=ex-sv,spP=S_("exp",r.pa,r.pe,t=>!isSav(t)),bal=S_("inc","0000","9999")-S_("exp","0000","9999");
@@ -168,7 +171,7 @@ function vSet(){const tk=TOK?(showTok?TOK:TOK.slice(0,6)+"•••••••�
 return `<h1>${L("Pengaturan","Settings")}</h1>
 <div class="card"><h2>🎨 ${L("Tema & bahasa","Theme & language")}</h2><div class="themes">${[["elegant","✨",L("Elegan","Elegant")],["shinobi","🥷","Shinobi"],["sport","🏎️","Sport Car"]].map(([k,i,n])=>`<button class="th ${P.theme===k?"on":""}" data-a="theme" data-k="${k}"><span class="sw sw-${k}"></span>${i} ${n}</button>`).join("")}</div><div class="seg" style="margin:12px 0 0"><button class="${P.lang==="id"?"on":""}" data-a="lang" data-k="id">Indonesia</button><button class="${P.lang==="en"?"on":""}" data-a="lang" data-k="en">English</button></div></div>
 <div class="card"><h2>🔔 ${L("Auto-catat dari notifikasi","Auto-record from notifications")}</h2><p class="mute" style="margin-top:0">${L("Dipakai di Shortcuts iPhone. Panduan lengkap ada di PANDUAN.md.","Used in iPhone Shortcuts. Full guide in PANDUAN.md.")}</p>
-${TOK?`${kvr("URL",C.URL+"/rest/v1/rpc/ingest")}${kvr("apikey",C.KEY)}<div class="kv"><small style="flex:0 0 64px">Token</small><code>${esc(tk)}</code><button data-a="shtok">${showTok?"🙈":"👁️"}</button><button data-a="cp" data-v="${esc(TOK)}">${L("Salin","Copy")}</button></div>${kvr("Body",JSON.stringify({p_token:TOK,p_raw:"<isi notifikasi>"}))}`:`<p>${L("Belum ada token.","No token yet.")}</p>`}
+${TOK?`${kvr("URL",SB+"/rest/v1/rpc/ingest")}${kvr("apikey",KEY)}<div class="kv"><small style="flex:0 0 64px">Token</small><code>${esc(tk)}</code><button data-a="shtok">${showTok?"🙈":"👁️"}</button><button data-a="cp" data-v="${esc(TOK)}">${L("Salin","Copy")}</button></div>${kvr("Body",JSON.stringify({p_token:TOK,p_raw:"<isi notifikasi>"}))}`:`<p>${L("Belum ada token.","No token yet.")}</p>`}
 <button class="big" data-a="ntok">🔑 ${TOK?L("Buat token baru","New token"):L("Buat token","Create token")}</button>
 <h2 style="margin-top:16px">🧪 ${L("Tes: tempel teks notifikasi","Test: paste notification text")}</h2><input id="tt" placeholder="${L("Contoh: Pembayaran Rp 25.000 ke KOPI KENANGAN berhasil","e.g. Payment Rp 25,000 to COFFEE SHOP successful")}"><button class="big" data-a="ttest">${L("Catat teks ini","Record this text")}</button>
 <h2 style="margin-top:16px">🏷️ ${L("Aturan kategori otomatis","Auto-category rules")}</h2>${D.rules.length?D.rules.map((r,i)=>`<div class="kv"><code>${esc(r.k)} → ${esc(catIc(r.c)+" "+catNm(r.c))}</code><button data-a="rdel" data-i="${i}">✕</button></div>`).join(""):`<small>${L("Belum ada aturan. Tanpa aturan, kategorinya “Lainnya”.","No rules yet. Without rules the category is “Other”.")}</small>`}
@@ -235,7 +238,7 @@ theme:el=>{P.theme=el.dataset.k;SV("ft_p",P);render()},lang:el=>{P.lang=el.datas
 hban:()=>{SV("ft_ban",1);render()},cp:async el=>{try{await navigator.clipboard.writeText(el.dataset.v);toast("📋 "+L("Tersalin","Copied"))}catch(e){toast(L("Gagal menyalin","Copy failed"))}},
 shtok:()=>{showTok=!showTok;render()},
 ntok:()=>ask(L("Buat token baru? Token lama dan Shortcut-mu harus diganti dengan yang baru.","Create a new token? Your old token and Shortcut must be replaced."),async()=>{try{const b=new Uint8Array(24);crypto.getRandomValues(b);const t=[...b].map(x=>x.toString(16).padStart(2,"0")).join("");await api("/rest/v1/ingest_tokens?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({token:t})});TOK=t;showTok=true;toast("🔑 "+L("Token dibuat","Token created"));render()}catch(e){toast("⚠️ "+e.message)}}),
-ttest:async()=>{const v=$("#tt").value.trim();if(!v||!TOK){toast(L("Buat token dan isi teksnya dulu","Create a token and enter text first"));return}try{const r=await fetch(C.URL+"/rest/v1/rpc/ingest",{method:"POST",headers:Hd(),body:JSON.stringify({p_token:TOK,p_raw:v})}),j=await r.json();toast((j.ok?"✅ ":"⚠️ ")+(j.msg||j.message||"?"));$("#tt").value="";poll()}catch(e){toast("⚠️ "+e.message)}},
+ttest:async()=>{const v=$("#tt").value.trim();if(!v||!TOK){toast(L("Buat token dan isi teksnya dulu","Create a token and enter text first"));return}try{const r=await fetch(SB+"/rest/v1/rpc/ingest",{method:"POST",headers:Hd(),body:JSON.stringify({p_token:TOK,p_raw:v})}),j=await r.json();toast((j.ok?"✅ ":"⚠️ ")+(j.msg||j.message||"?"));$("#tt").value="";poll()}catch(e){toast("⚠️ "+e.message)}},
 radd:async()=>{const k=$("#rk").value.trim(),c=$("#rc").value;if(!k){toast(L("Isi kata kuncinya","Enter keywords"));return}try{D.rules.push({k,c});await setKV("rules",D.rules);toast("✅ "+L("Aturan ditambahkan","Rule added"));render()}catch(e){D.rules.pop();toast("⚠️ "+e.message)}},
 rdel:async el=>{try{D.rules.splice(+el.dataset.i,1);await setKV("rules",D.rules);render()}catch(e){toast("⚠️ "+e.message)}},
 xl,imp:()=>$("#imp").click(),
@@ -251,7 +254,7 @@ const q=el.dataset.q;if(q!==undefined){Q[q]=el.value;Q.n=50;$("#hl").innerHTML=l
 document.addEventListener("input",onIn);document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.q!==undefined)onIn(e)});
 $("#imp").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)importJ(f)});
 document.addEventListener("submit",async e=>{e.preventDefault();if(e.target.id!=="lf")return;const d=new FormData(e.target),b=$("#lb");b.disabled=true;b.textContent="…";
-try{await auth({email:d.get("e"),password:d.get("p")},"password");init()}catch(x){$("#le").textContent=x.message==="Invalid login credentials"?L("Email atau password salah","Wrong email or password"):x.message;b.disabled=false;b.textContent=L("Masuk","Sign in")}});
+try{await auth({email:d.get("e"),password:d.get("p")},"password");init()}catch(x){$("#le").textContent=errMsg(x.message);b.disabled=false;b.textContent=L("Masuk","Sign in")}});
 async function init(){ready=false;err="";render();try{await loadAll();ready=true}catch(e){if(e.message==="auth")return;err=L("Gagal memuat data: ","Failed to load: ")+e.message}render()}
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 theme();render();if(ses)init();

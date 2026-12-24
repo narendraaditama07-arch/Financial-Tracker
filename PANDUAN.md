@@ -81,6 +81,12 @@ Upload ulang file yang berubah di GitHub (Add file → Upload files, timpa). Di 
 - Token auto-catat hanya bisa MENAMBAH transaksi, tidak bisa membaca. Kalau curiga bocor: **Buat token baru** lalu perbarui Shortcut.
 - Proyek Supabase gratis di-pause bila seminggu tidak ada aktivitas. Data tetap aman; tinggal klik "Restore" di dashboard Supabase.
 
+## I. Jika ada pesan error saat login
+- **"Invalid path specified in request URL"** atau **"URL tidak valid"**: alamat di `config.js` salah. Isinya harus persis seperti `https://abcd.supabase.co` (ambil dari tombol **Connect** di Supabase), tanpa garis miring di akhir dan tanpa `/rest/v1`. Perbaiki di GitHub (buka `config.js` → ikon pensil → Commit).
+- **"Email atau password salah"**: pakai email + password yang kamu buat di Authentication → Users (bukan akun login Supabase-mu).
+- **"Tidak bisa terhubung"**: cek internet, lalu cek lagi URL di `config.js`.
+- Setelah mengganti file di GitHub, tutup aplikasi sepenuhnya (geser ke atas dari app switcher) lalu buka dua kali supaya versi baru terpakai.
+
 ---
 ## CHECKLIST PENGUJIAN
 Setup
