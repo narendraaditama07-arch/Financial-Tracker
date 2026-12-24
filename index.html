@@ -211,7 +211,7 @@ const cs=[...new Set(tx.filter(t=>t.kind==="exp").map(t=>t.category||"other"))];
 add(L("Per kategori","By category"),cs.map(c=>{const o={[L("Kategori","Category")]:catNm(c)};ms.forEach(m=>o[m]=S_("exp",m+"-01",m+"-31",t=>(t.category||"other")===c));return o}));
 XLSX.writeFile(wb,"keuangan-"+today()+".xlsx");toast("✅ "+L("Excel dibuat","Excel created"))}catch(e){toast("⚠️ "+L("Ekspor gagal. Coba saat online.","Export failed. Try while online."))}}
 async function importJ(f){try{const j=JSON.parse(await f.text()),ok=x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.date)&&+x.amt>0;
-const rows=[...(j.inc||[]).filter(ok).map(x=>({kind:"inc",date:x.date,amount:Math.round(+x.amt),source:x.src||null,note:x.note||null})),...(j.exp||[]).filter(ok).map(x=>({kind:"exp",date:x.date,amount:Math.round(+x.amt),category:x.cat||"other",note:x.note||null}))];
+const rows=[...(j.inc||[]).filter(ok).map(x=>({kind:"inc",date:x.date,amount:Math.round(+x.amt),category:null,source:x.src||null,note:x.note||null})),...(j.exp||[]).filter(ok).map(x=>({kind:"exp",date:x.date,amount:Math.round(+x.amt),category:x.cat||"other",source:null,note:x.note||null}))];
 if(!rows.length&&!(j.goals||[]).length){toast(L("File tidak berisi data","File has no data"));return}
 toast("⏳ …");for(let i=0;i<rows.length;i+=200)await api("/rest/v1/tx",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify(rows.slice(i,i+200))});
 const gs=(j.goals||[]).filter(g=>g&&g.name&&+g.amt>0).map(g=>({id:g.id||Date.now(),name:g.name,amt:+g.amt,date:g.date||""}));gs.forEach(g=>{if(!D.goals.some(x=>x.id===g.id))D.goals.push(g)});
